@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Pico Control Center</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+    </style>
+
+    <script type="module" src="components/layout/my-page.js"></script>
+    <script type="module" src="components/led-manager/led-manager.js"></script>
+</head>
+
+<body>
+    <my-page>
+        <led-manager id="led-manager" status="OFF"></led-manager>
+    </my-page>
+
+    <script>
+        const socket = new WebSocket("ws://" + window.location.host + "/ws");
+        let ledManager = null;
+
+        // Wait for led-manager to be defined and available
+        customElements.whenDefined('led-manager').then(() => {
+            ledManager = document.querySelector("led-manager");
+
+            if (ledManager) {
+                ledManager.addEventListener("state-change", function (event) {
+                    socket.send(JSON.stringify({
+                        "action": "set_state",
+                        "state": event.detail.state
+                    }));
+                });
+            }
+        });
+
+        socket.onmessage = function (event) {
+            const data = JSON.parse(event.data);
+            console.log("WebSocket Packet Pushed:", data);
+
+            if (!ledManager) {
+                ledManager = document.querySelector("led-manager");
+            }
+
+            if (ledManager) {
+                console.log("Updating led-manager status to:", data.status_text);
+                ledManager.status = data.status_text;
+            }
+        };
+
+        function triggerToggle() {
+            socket.send(JSON.stringify({ "action": "toggle" }));
+        }
+    </script>
+
+</body>
+
+</html>
